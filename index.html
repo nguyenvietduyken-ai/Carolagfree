@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CARO V21: ULTIMATE LITE (FFLAG)</title>
+    <style>
+        :root { --bg: #ffffff; --text: #000000; --border: #dddddd; }
+        body { margin: 0; background: var(--bg); color: var(--text); font-family: -apple-system, sans-serif; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        #header { padding: 10px 20px; border-bottom: 2px solid #000; display: flex; justify-content: space-between; align-items: center; background: #fff; }
+        .controls { display: flex; gap: 10px; align-items: center; }
+        select { padding: 5px; border: 1px solid #000; font-weight: bold; cursor: pointer; }
+        #viewport { flex: 1; overflow: auto; display: flex; justify-content: center; background: #f9f9f9; padding: 20px; }
+        #board { display: grid; grid-template-columns: repeat(20, 35px); grid-template-rows: repeat(20, 35px); gap: 1px; background: var(--border); border: 1px solid #000; height: fit-content; }
+        .cell { background: #fff; width: 35px; height: 35px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; font-weight: 900; cursor: pointer; transition: none; }
+        .cell:hover { background: #f0f0f0; }
+        .cell.x { color: #0000ff; }
+        .cell.o { color: #ff0000; }
+        .cell.last { background: #ffff00 !important; outline: 1px solid #000; }
+        #footer { padding: 8px; background: #000; color: #fff; text-align: center; font-size: 0.7rem; letter-spacing: 2px; }
+        button { background: #000; color: #fff; border: none; padding: 5px 15px; cursor: pointer; font-weight: bold; }
+        button:hover { background: #333; }
+    </style>
+</head>
+<body onload="init()">
+    <div id="header">
+        <div style="font-weight:900;">V21 // FFLAG</div>
+        <div class="controls">
+            <select id="level">
+                <option value="easy">DỄ (TẬP SỰ)</option>
+                <option value="normal">T.BÌNH (CHIẾN BINH)</option>
+                <option value="hard" selected>SIÊU KHÓ (HỦY DIỆT)</option>
+            </select>
+            <button onclick="location.reload()">RESET</button>
+        </div>
+    </div>
+    <div id="viewport"><div id="board"></div></div>
+    <div id="footer">FFLAG_LITE_MODE: ACTIVE // NO_LAG // NO_EFFECTS</div>
+
+    <script>
+        const SIZE = 20;
+        let board = Array(SIZE).fill().map(() => Array(SIZE).fill(null));
+        let active = true;
+
+        function init() {
+            const b = document.getElementById('board');
+            for(let r=0; r<SIZE; r++) {
+                for(let c=0; c<SIZE; c++) {
+                    const d = document.createElement('div');
+                    d.className = 'cell'; d.id = `c-${r}-${c}`;
+                    d.onclick = () => play(r, c);
+                    b.appendChild(d);
+                }
+            }
+        }
+
+        function play(r, c) {
+            if(!active || board[r][c]) return;
+            update(r, c, 'X');
+            if(check(r, c, 'X')) return end("SẾP THẮNG! BOT QUÁ YẾU.");
+            active = false;
+            setTimeout(bot, 50);
+        }
+
+        function bot() {
+            const lv = document.getElementById('level').value;
+            let m = (lv === 'easy') ? randomMove() : (lv === 'normal' ? normalAI() : hardAI());
+            if(m) {
+                update(m.r, m.c, 'O');
+                if(check(m.r, m.c, 'O')) return end("BOT THẮNG! SẾP QUAY LẠI MỨC DỄ ĐI.");
+            }
+            active = true;
+        }
+
+        function randomMove() {
+            let empty = [];
+            for(let r=0; r<SIZE; r++) for(let c=0; c<SIZE; c++) if(!board[r][c] && near(r,c)) empty.push({r,c});
+            return empty[Math.floor(Math.random()*empty.length)];
+        }
+
+        function normalAI() { return getBestMove(1e5, 1.1e5, 1000, 1100); }
+        function hardAI() { return getBestMove(1e15, 1e16, 1e9, 1.1e9); }
+
+        function getBestMove(p4, b4, p3, b3) {
+            let best = -Infinity, moves = [];
+            for(let r=0; r<SIZE; r++) {
+                for(let c=0; c<SIZE; c++) {
+                    if(!board[r][c] && near(r, c)) {
+                        let s = 0; const dirs = [[1,0],[0,1],[1,1],[1,-1]];
+                        for(let [dr, dc] of dirs) {
+                            let p = cnt(r, c, dr, dc, 'X'), b = cnt(r, c, dr, dc, 'O');
+                            if(b >= 4) s += b4; // Ưu tiên thắng
+                            else if(p >= 4) s += p4; // Chặn sếp thắng
+                            else if(p >= 3) s += p3; 
+                            s += p * 100 + b * 150;
+                        }
+                        if(s > best) { best = s; moves = [{r, c}]; }
+                        else if(s === best) moves.push({r, c});
+                    }
+                }
+            }
+            return moves[Math.floor(Math.random()*moves.length)];
+        }
+
+        function cnt(r, c, dr, dc, p) {
+            let n = 0;
+            for(let i=1; i<5; i++) if(board[r+dr*i]?.[c+dc*i] === p) n++; else break;
+            for(let i=1; i<5; i++) if(board[r-dr*i]?.[c-dc*i] === p) n++; else break;
+            return n;
+        }
+
+        function update(r, c, p) {
+            board[r][c] = p; const el = document.getElementById(`c-${r}-${c}`);
+            el.innerText = p; el.className = `cell ${p.toLowerCase()} last`;
+            document.querySelectorAll('.cell').forEach(it => { if(it !== el) it.classList.remove('last'); });
+        }
+
+        function check(r, c, p) {
+            const dirs = [[1,0],[0,1],[1,1],[1,-1]];
+            for(let [dr, dc] of dirs) {
+                let n = 1;
+                for(let i=1; i<5; i++) if(board[r+dr*i]?.[c+dc*i] === p) n++; else break;
+                for(let i=1; i<5; i++) if(board[r-dr*i]?.[c-dc*i] === p) n++; else break;
+                if(n >= 5) return true;
+            }
+            return false;
+        }
+
+        function end(m) { alert(m); location.reload(); }
+        function near(r, c) {
+            for(let i=-1; i<=1; i++) for(let j=-1; j<=1; j++) if(board[r+i]?.[c+j]) return true;
+            return (r==10 && c==10); 
+        }
+    </script>
+</body>
+</html>
